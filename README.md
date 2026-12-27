@@ -16,7 +16,7 @@ Escanea el QR con Expo Go en Android, o pulsa `w` para abrirla en el navegador.
 Cada etiqueta `v*` compila un APK y lo publica en Releases. Va firmado con la clave de pruebas de Expo: vale para instalarlo a mano, no para Google Play.
 
 ```bash
-git tag v0.1.1 && git push origin v0.1.1
+git tag v0.1.2 && git push origin v0.1.2
 ```
 
 ## Cómo funciona
