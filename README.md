@@ -40,6 +40,8 @@ git tag v0.1.4 && git push origin v0.1.4
 npm test && npm run typecheck && npx expo lint
 ```
 
-## Licencia de los datos
+## Licencia
+
+El código es libre, con licencia [MIT](LICENSE): úsalo, cámbialo y compártelo como quieras. Parte de la plantilla de Expo, también MIT.
 
 El contenido de Wiktionary, incluidos los extractos de `test/fixtures`, es CC BY-SA 4.0. La app enlaza la fuente en cada ficha.
