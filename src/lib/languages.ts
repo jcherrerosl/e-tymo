@@ -164,6 +164,7 @@ const ANCESTORS: [string, string, string][] = [
 const ALL = [...SELECTABLE, ...ANCESTORS];
 const byName = new Map(ALL.map((l) => [l[1], l]));
 const byEs = new Map(ALL.map((l) => [l[2], l]));
+const byCode = new Map(ALL.map((l) => [l[0], l]));
 // Nombres que el Wikcionario usa y no coinciden con los de la tabla.
 for (const [alias, name] of [
   ['vasco', 'Basque'],
@@ -178,10 +179,16 @@ for (const [alias, name] of [
 
 export const LANGUAGES = SELECTABLE.map(([code, name, es]) => ({ code, name, es }));
 
+/** Opción «todos los idiomas» del buscador; no es una lengua de Wiktionary. */
+export const ANY = '*';
+
 export const langCode = (name: string): string | undefined => byName.get(name)?.[0];
 
 /** Nombre en español; si no lo conocemos, se deja el de Wiktionary. */
-export const langEs = (name: string): string => byName.get(name)?.[2] ?? name;
+export const langEs = (name: string): string =>
+  name === ANY ? 'todos los idiomas' : (byName.get(name)?.[2] ?? name);
+
+export const langFromCode = (code: string): string | undefined => byCode.get(code)?.[1];
 
 export const langFromEs = (es: string): string | undefined => byEs.get(es.toLowerCase())?.[1];
 

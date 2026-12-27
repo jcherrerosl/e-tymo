@@ -4,17 +4,52 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Tree } from '@/components/tree';
 import { Chip, Heading, LangChips, Loading, Problem, Rich } from '@/components/ui';
-import { getEntry } from '@/lib/api';
-import { displayTitle, langEs } from '@/lib/languages';
-import { addRecent } from '@/lib/settings';
+import { getEntry, getLangs } from '@/lib/api';
+import { ANY, displayTitle, langEs } from '@/lib/languages';
+import { addRecent, useSettings } from '@/lib/settings';
 import { serif, useTheme } from '@/lib/theme';
 import type { Entry, Etymology, PosBlock, Sense } from '@/lib/types';
 import { useAsync } from '@/lib/use-async';
 
 export default function Word() {
-  const { w = '', lang = 'Spanish' } = useLocalSearchParams<{ w: string; lang: string }>();
+  const { w = '', lang = ANY } = useLocalSearchParams<{ w: string; lang: string }>();
   const c = useTheme();
   const insets = useSafeAreaInsets();
+  return (
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 32 }}>
+      <Text accessibilityRole="header" selectable style={{ fontFamily: serif, fontSize: 40, lineHeight: 52, color: c.ink }}>
+        {displayTitle(w)}
+      </Text>
+      {lang === ANY ? <AnyLanguage w={w} /> : <InLanguage w={w} lang={lang} />}
+    </ScrollView>
+  );
+}
+
+/** Abre la primera lengua que tenga la palabra y deja saltar a las demás. */
+function AnyLanguage({ w }: { w: string }) {
+  const { favorites } = useSettings();
+  const [picked, setPicked] = useState<string>();
+  const { data, error, loading, retry } = useAsync(useCallback(() => getLangs(w, favorites), [w, favorites]));
+  if (loading) return <Loading />;
+  if (error) return <Problem message={error} onRetry={retry} />;
+  if (!data?.length) return <Problem message={`Wiktionary no tiene «${displayTitle(w)}» en ningún idioma.`} />;
+  const lang = picked ?? data[0];
+  if (data.length === 1) return <InLanguage w={w} lang={lang} />;
+  return (
+    <>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.stripContent}>
+        {data.map((l) => (
+          <Chip key={l} label={langEs(l)} on={l === lang} onPress={() => setPicked(l)} />
+        ))}
+      </ScrollView>
+      <InLanguage key={lang} w={w} lang={lang} switcher />
+    </>
+  );
+}
+
+/** `switcher`: la lengua ya se ve y se cambia arriba, así que no se repite. */
+function InLanguage({ w, lang, switcher }: { w: string; lang: string; switcher?: boolean }) {
+  const c = useTheme();
   const { data, error, loading, retry } = useAsync(useCallback(() => getEntry(w, lang), [w, lang]));
   const exists = !!(data?.en || data?.es);
 
@@ -23,17 +58,14 @@ export default function Word() {
   }, [exists, w, lang]);
 
   return (
-    <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 32 }}>
-      <Text accessibilityRole="header" selectable style={{ fontFamily: serif, fontSize: 40, lineHeight: 52, color: c.ink }}>
-        {displayTitle(w)}
-      </Text>
-      <Text style={{ color: c.dim, fontSize: 16, marginBottom: 20 }}>{langEs(lang)}</Text>
+    <>
+      {switcher ? null : <Text style={{ color: c.dim, fontSize: 16, marginBottom: 20 }}>{langEs(lang)}</Text>}
       {loading ? (
         <Loading />
       ) : error ? (
         <Problem message={error} onRetry={retry} />
       ) : exists ? (
-        <EntryView entry={data!} />
+        <EntryView entry={switcher ? { ...data!, otherLangs: [] } : data!} />
       ) : (
         <>
           <Problem message={`Wiktionary no tiene «${displayTitle(w)}» en ${langEs(lang)}.`} />
@@ -45,7 +77,7 @@ export default function Word() {
           ) : null}
         </>
       )}
-    </ScrollView>
+    </>
   );
 }
 
@@ -234,6 +266,8 @@ function Fold({ label, children }: { label: string; children: React.ReactNode })
 }
 
 const styles = StyleSheet.create({
+  strip: { flexGrow: 0, marginHorizontal: -20, marginTop: 8, marginBottom: 20 },
+  stripContent: { gap: 8, paddingHorizontal: 20 },
   source: { marginTop: 32, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth },
   fold: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
   foldHead: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

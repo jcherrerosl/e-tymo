@@ -1,11 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
+import { ANY } from './languages';
 import type { WordRef } from './types';
 
 type Settings = { ready: boolean; lang: string; favorites: string[]; recents: WordRef[] };
 
 const KEY = 'settings';
-let state: Settings = { ready: false, lang: 'Spanish', favorites: ['Spanish', 'Latin', 'English'], recents: [] };
+let state: Settings = { ready: false, lang: ANY, favorites: ['Spanish', 'Latin', 'English'], recents: [] };
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<Settings>, save = true) {

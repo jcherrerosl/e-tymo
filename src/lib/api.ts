@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
-import { fold } from './languages';
-import { parsePage } from './parse';
+import { ANY, fold } from './languages';
+import { langsByWeight, parsePage } from './parse';
 import type { Entry } from './types';
 
 // Wikimedia responde 403 a quien no se identifica, y en Android el valor por
@@ -79,6 +79,41 @@ async function page(site: 'en' | 'es', title: string): Promise<string | null> {
   return res && res.text();
 }
 
+type Pages = { en: string | null; es: string | null; esFailed: boolean };
+const recentPages = new Map<string, Promise<Pages>>();
+
+/** Las últimas páginas quedan en memoria: cambiar de lengua no las vuelve a bajar. */
+function getPages(word: string): Promise<Pages> {
+  const hit = recentPages.get(word);
+  if (hit) return hit;
+  const recon = word.startsWith('Reconstruction:');
+  const p = Promise.allSettled([page('en', word), recon ? null : page('es', word)]).then(([en, es]) => {
+    if (en.status === 'rejected') throw en.reason;
+    const esFailed = es.status === 'rejected';
+    if (esFailed) recentPages.delete(word);
+    return { en: en.value, es: esFailed ? null : es.value, esFailed };
+  });
+  p.catch(() => recentPages.delete(word));
+  recentPages.set(word, p);
+  if (recentPages.size > 3) recentPages.delete(recentPages.keys().next().value!);
+  return p;
+}
+
+/** Lenguas con entrada para la palabra: primero las favoritas, en su orden. */
+export async function getLangs(word: string, favorites: string[]): Promise<string[]> {
+  const { en, es } = await getPages(word);
+  const langs = en ? langsByWeight(en) : [];
+  // De las que solo trae la edición española, las que tienen algo que enseñar.
+  const onlyEs = (es ? parsePage(es, word, ANY, 'es').langs : []).filter(
+    (l) => !langs.includes(l) && parsePage(es!, word, l, 'es').edition?.etymologies.length,
+  );
+  const rank = (l: string) => {
+    const i = favorites.indexOf(l);
+    return i >= 0 ? i : favorites.length + (l === 'Translingual' ? 1 : 0);
+  };
+  return [...langs, ...onlyEs].sort((a, b) => rank(a) - rank(b));
+}
+
 let indexLock: Promise<void> = Promise.resolve();
 function remember(key: string, entry: Entry) {
   indexLock = indexLock
@@ -110,11 +145,9 @@ async function load(key: string, word: string, lang: string): Promise<Entry | nu
   } catch {}
   if (cached && Date.now() - cached.at < FRESH_MS) return cached.entry;
   try {
-    const recon = word.startsWith('Reconstruction:');
-    const [en, es] = await Promise.allSettled([page('en', word), recon ? null : page('es', word)]);
-    if (en.status === 'rejected') throw en.reason;
-    const a = en.value ? parsePage(en.value, word, lang, 'en') : { langs: [] };
-    const b = es.status === 'fulfilled' && es.value ? parsePage(es.value, word, lang, 'es') : { langs: [] };
+    const { en, es, esFailed } = await getPages(word);
+    const a = en ? parsePage(en, word, lang, 'en') : { langs: [] };
+    const b = es ? parsePage(es, word, lang, 'es') : { langs: [] };
     const entry: Entry = {
       word,
       lang,
@@ -124,7 +157,7 @@ async function load(key: string, word: string, lang: string): Promise<Entry | nu
     };
     if (!entry.en && !entry.es) return entry.otherLangs.length ? entry : null;
     // Si la edición española falló, no se guarda una ficha incompleta.
-    if (es.status === 'fulfilled') remember(key, entry);
+    if (!esFailed) remember(key, entry);
     return entry;
   } catch (e) {
     if (cached) return cached.entry;
@@ -139,6 +172,13 @@ type Member = { ns: number; title: string };
 export async function suggest(prefix: string, lang: string, signal?: AbortSignal): Promise<string[]> {
   const q = prefix.trim();
   if (!q) return [];
+  if (lang === ANY) {
+    const any = await query<{ query?: { prefixsearch: Member[] } }>(
+      { list: 'prefixsearch', pssearch: q, pslimit: '25', psnamespace: '0' },
+      signal,
+    );
+    return (any.query?.prefixsearch ?? []).map((m) => m.title);
+  }
   const starts = (t: string) => fold(t.replace(/^Reconstruction:[^/]+\//, '')).startsWith(fold(q));
   // La categoría de lemas va por lengua y en orden alfabético.
   const cat = await query<{ query?: { categorymembers: Member[] } }>(

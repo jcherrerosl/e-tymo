@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Chip, Heading, openWord, Row } from '@/components/ui';
 import { suggest } from '@/lib/api';
-import { displayTitle, langEs } from '@/lib/languages';
+import { ANY, displayTitle, langEs } from '@/lib/languages';
 import { clearRecents, setLang, useSettings } from '@/lib/settings';
 import { serif, useTheme } from '@/lib/theme';
 
@@ -30,7 +30,7 @@ export default function Home() {
   }, [q, lang, key]);
 
   const go = (word: string) => openWord({ word, lang });
-  const chips = favorites.includes(lang) ? favorites : [lang, ...favorites];
+  const chips = lang === ANY || favorites.includes(lang) ? favorites : [lang, ...favorites];
   const done = found.key === key;
   // Mientras llega la respuesta se mantienen las sugerencias que siguen valiendo.
   const words = done ? found.words : found.words.filter((w) => w.startsWith(q));
@@ -38,6 +38,7 @@ export default function Home() {
   return (
     <View style={styles.screen}>
       <View style={styles.wrap}>
+        <Chip label="Todos" on={lang === ANY} onPress={() => setLang(ANY)} />
         {chips.map((l) => (
           <Chip key={l} label={langEs(l)} on={l === lang} onPress={() => setLang(l)} />
         ))}
@@ -65,7 +66,7 @@ export default function Home() {
             <>
               {done && !words.length ? (
                 <Text style={[styles.note, { color: c.dim }]}>
-                  {found.error ?? `No hay palabras en ${langEs(lang)} que empiecen así.`}
+                  {found.error ?? (lang === ANY ? 'No hay palabras que empiecen así.' : `No hay palabras en ${langEs(lang)} que empiecen así.`)}
                 </Text>
               ) : null}
               {words.includes(q) ? null : <Row title={`Abrir «${q}»`} onPress={() => go(q)} />}
@@ -79,7 +80,9 @@ export default function Home() {
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
             <>
-              <Row title={`Palabras en ${langEs(lang)} por origen`} detail="Ver" onPress={() => router.push('/origins')} />
+              {lang === ANY ? null : (
+                <Row title={`Palabras en ${langEs(lang)} por origen`} detail="Ver" onPress={() => router.push('/origins')} />
+              )}
               {recents.length ? <Heading>Consultadas</Heading> : null}
             </>
           }

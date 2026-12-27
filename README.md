@@ -1,6 +1,6 @@
 # e-tymo
 
-Diccionario etimológico para el móvil, con datos de Wiktionary. Se elige un idioma, se busca una palabra y se sigue su origen hacia atrás término a término.
+Diccionario etimológico para el móvil, con datos de Wiktionary. Se busca una palabra, en todos los idiomas o en uno concreto, y se sigue su origen hacia atrás término a término.
 
 ## Arrancar
 
@@ -16,7 +16,7 @@ Escanea el QR con Expo Go en Android, o pulsa `w` para abrirla en el navegador.
 Cada etiqueta `v*` compila un APK y lo publica en Releases. Va firmado con la clave de pruebas de Expo: vale para instalarlo a mano, no para Google Play.
 
 ```bash
-git tag v0.1.3 && git push origin v0.1.3
+git tag v0.1.4 && git push origin v0.1.4
 ```
 
 ## Cómo funciona

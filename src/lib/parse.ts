@@ -1,5 +1,5 @@
 import { parse, HTMLElement, Node, TextNode } from 'node-html-parser';
-import { langCode, langFromEs } from './languages';
+import { langCode, langFromCode, langFromEs } from './languages';
 import type { Edition, Etymology, Inline, PosBlock, Sense, TreeNode, WordRef } from './types';
 
 type Site = 'en' | 'es';
@@ -236,11 +236,26 @@ function sliceLanguage(html: string, lang: string, site: Site): { section?: stri
   heads.forEach((h, i) => {
     const id = decode(h[0].match(/^<h2[^>]*\bid="([^"]+)"/)?.[1] ?? '').replace(/_/g, ' ');
     const code = h[0].match(/<span id="([^"]+)" class="headline-lang"/)?.[1];
-    if (site === 'en') names.push(id);
+    const name = site === 'en' ? id : code && langFromCode(code);
+    if (name && !names.includes(name)) names.push(name);
     const hit = site === 'en' ? id === lang : !!code && code === langCode(lang);
     if (hit && section === undefined) section = html.slice(h.index, heads[i + 1]?.index ?? html.length);
   });
   return { section, langs: names };
+}
+
+/**
+ * Lenguas de una página inglesa, de la entrada más desarrollada a la menos: es
+ * la mejor pista de a cuál pertenece la palabra y cuáles solo la tomaron prestada.
+ */
+export function langsByWeight(html: string): string[] {
+  const parts = html.split(/(?=<h2\b)/);
+  const weight = new Map<string, [number, number]>();
+  for (const part of parts) {
+    const [name] = sliceLanguage(part, '', 'en').langs;
+    if (name) weight.set(name, [part.match(/<h[3-6]\b/g)?.length ?? 0, part.length]);
+  }
+  return [...weight].sort(([, a], [, b]) => b[0] - a[0] || b[1] - a[1]).map(([name]) => name);
 }
 
 function flatten(root: HTMLElement): HTMLElement[] {

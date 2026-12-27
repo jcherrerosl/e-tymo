@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { inlineText, parseHref, parsePage } from '../src/lib/parse';
+import { inlineText, langsByWeight, parseHref, parsePage } from '../src/lib/parse';
 import type { TreeNode } from '../src/lib/types';
 
 // Extractos de Wiktionary, CC BY-SA 4.0 (ver README).
@@ -68,6 +68,19 @@ test('lengua ausente: devuelve las que sí están', () => {
   const r = parsePage(readFileSync('test/fixtures/en-ojo.html', 'utf8'), 'ojo', 'French', 'en');
   assert.equal(r.edition, undefined);
   assert.deepEqual(r.langs, ['Ladino', 'Spanish']);
+});
+
+test('las lenguas de la edición española se leen por su código', () => {
+  const r = parsePage(readFileSync('test/fixtures/es-ojo.html', 'utf8'), 'ojo', '*', 'es');
+  assert.equal(r.edition, undefined);
+  assert.ok(r.langs.includes('Spanish'));
+});
+
+test('la lengua principal es la de la entrada más desarrollada, no la más larga', () => {
+  const html =
+    `<h2 id="Finnish">Finnish</h2><h3>Noun</h3><p>${'x'.repeat(500)}</p>` +
+    '<h2 id="French">French</h2><h3>Etymology</h3><h3>Preposition</h3><h2 id="Old_French">Old French</h2><h3>Noun</h3>';
+  assert.deepEqual(langsByWeight(html), ['French', 'Finnish', 'Old French']);
 });
 
 test('enlaces', () => {
