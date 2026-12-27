@@ -1,18 +1,22 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { fold } from './languages';
 import { parsePage } from './parse';
 import type { Entry } from './types';
 
-// Wikimedia pide identificar al cliente; los navegadores solo admiten Api-User-Agent.
-const HEADERS = { 'Api-User-Agent': 'e-tymo/1.0 (etymology dictionary app)' };
+// Wikimedia responde 403 a quien no se identifica, y en Android el valor por
+// defecto es «okhttp/x». Los navegadores no dejan tocar User-Agent.
+const CLIENT = 'e-tymo/0.1 (etymology dictionary app)';
+const HEADERS: Record<string, string> =
+  Platform.OS === 'web' ? { 'Api-User-Agent': CLIENT } : { 'User-Agent': CLIENT };
 
 export class ApiError extends Error {
-  constructor(public kind: 'offline' | 'busy' | 'server') {
+  constructor(kind: 'offline' | 'busy' | 'server', status?: number) {
     super(
       {
         offline: 'No hay conexión con Wiktionary. Comprueba tu red y vuelve a intentarlo.',
         busy: 'Wiktionary está limitando las consultas. Espera un momento y vuelve a intentarlo.',
-        server: 'Wiktionary ha respondido con un error. Vuelve a intentarlo en un rato.',
+        server: `Wiktionary ha respondido con un error${status ? ` (${status})` : ''}. Vuelve a intentarlo en un rato.`,
       }[kind],
     );
   }
@@ -41,7 +45,7 @@ async function request(url: string, signal?: AbortSignal): Promise<Response | nu
       }
       if (res.ok) return res;
       if (res.status === 404) return null;
-      if (res.status !== 429 && res.status !== 503) throw new ApiError('server');
+      if (res.status !== 429 && res.status !== 503) throw new ApiError('server', res.status);
       const wait = Number(res.headers.get('retry-after')) || 2 * (attempt + 1);
       if (attempt >= 2 || wait > 10) throw new ApiError('busy');
       pausedUntil = Date.now() + wait * 1000;
@@ -64,7 +68,7 @@ async function query<T>(params: Record<string, string>, signal?: AbortSignal): P
 
 /* ---------- Fichas ---------- */
 
-const VERSION = 'e2';
+const VERSION = 'e3';
 const MAX_ENTRIES = 150;
 const FRESH_MS = 30 * 24 * 3600 * 1000;
 const INDEX = `${VERSION}:index`;

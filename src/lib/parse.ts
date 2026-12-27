@@ -177,6 +177,8 @@ function chainFromText(p: HTMLElement, word: string, ctx: Ctx): TreeNode | undef
 
   const root: TreeNode = { lang: ctx.lang, term: word, parents: [] };
   let tip = root;
+  let child = root; // el término del que `tip` es antepasado
+  let compound = false;
   let between = '';
   let lang = '';
   for (const t of toks) {
@@ -190,7 +192,22 @@ function chainFromText(p: HTMLElement, word: string, ctx: Ctx): TreeNode | undef
       const b = squash(between).replace(/\([^)]*\)|[()]/g, ' ');
       if (/[.;]|\b(cognate|compare|related|doublet|whence|equivalent|akin|see|displac|replac|influence|or|not)\b/i.test(b)) break;
       const { term, tr, gloss, ref } = termParts(t.el, ctx);
-      if (/\+/.test(b)) break; // compuestos: el texto no dice qué rama sigue
+      if (/\+/.test(b)) {
+        if (tip === root) break;
+        if (!/^[\s+]*$/.test(b)) {
+          // No sabemos leer el resto del compuesto: mejor nada que una sola pieza.
+          child.parents = [];
+          break;
+        }
+        const part: TreeNode = { lang: lang || tip.lang, term, tr, gloss, ref, parents: [] };
+        child.parents.push(part);
+        tip = part;
+        compound = true;
+        between = '';
+        lang = '';
+        continue;
+      }
+      if (compound) break; // lo que sigue ya no dice de qué pieza habla
       if (tip !== root && !/\b(from|of)\b/i.test(b)) {
         // «froumaige, formage»: variante del mismo término
         if (/^[\s,/]*$/.test(b) && !lang) tip.term += `, ${term}`;
@@ -199,6 +216,7 @@ function chainFromText(p: HTMLElement, word: string, ctx: Ctx): TreeNode | undef
         if (tip === root && !OPENING.test(b)) break;
         const node: TreeNode = { lang: lang || tip.lang, term, tr, gloss, ref, parents: [] };
         tip.parents = [node];
+        child = tip;
         tip = node;
       }
       between = '';

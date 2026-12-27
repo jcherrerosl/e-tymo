@@ -90,3 +90,13 @@ test('un comentario sobre un sentido no se toma por el origen: 窓', () => {
   assert.equal(mini('Of unknown origin.', `Borrowed from ${windows}.`).tree, undefined);
   assert.equal(mini(`Borrowed from ${windows}.`).tree!.parents[0].term, 'Windows');
 });
+
+test('un compuesto al final de la cadena enseña todas sus piezas: avec', () => {
+  const m = (lang: string, code: string, t: string) =>
+    `<span class="etyl">${lang}</span> <i class="mention" lang="${code}">${t}</i>`;
+  const part = (t: string) => `<i class="mention" lang="la">${t}</i>`;
+  const e = mini(`From ${m('Old French', 'fro', 'avoc')}, from ${m('Latin', 'la', 'apud')} + ${part('hoc')} + ${part('-que')}. First used.`);
+  assert.deepEqual(e.tree!.parents[0].parents.map((p) => `${p.lang}: ${p.term}`), ['Latin: apud', 'Latin: hoc', 'Latin: -que']);
+  const odd = mini(`From ${m('Old French', 'fro', 'avoc')}, from ${m('Latin', 'la', 'apud')} + the suffix ${part('-que')}.`);
+  assert.deepEqual(odd.tree!.parents[0].parents, []);
+});

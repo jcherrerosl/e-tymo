@@ -11,6 +11,10 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # arm64 es la que se publica; x86_64 solo sirve para probar en el emulador.
+        abi: [arm64-v8a, x86_64]
     timeout-minutes: 45
     env:
       EXPO_NO_TELEMETRY: '1'
@@ -37,9 +41,16 @@ jobs:
           '
       - run: npx expo prebuild --platform android --no-install
       # Firmado con la clave de pruebas de la plantilla: sirve para instalarlo a mano, no para Google Play.
-      - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+      - run: ./gradlew assembleRelease -PreactNativeArchitectures=${{ matrix.abi }} --no-daemon
         working-directory: android
+      - uses: actions/upload-artifact@v7
+        if: matrix.abi == 'x86_64'
+        with:
+          name: emulador
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 7
       - name: Publicar la release
+        if: matrix.abi == 'arm64-v8a'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
